@@ -5,6 +5,11 @@ medusaIntegrationTestRunner({
   inApp: true,
   env: {},
   testSuite: ({ api }) => {
+    // Both assertions are intentionally inside one `it` block. Running multiple
+    // `describe`/`it` blocks in a single spec triggers an ioredis
+    // "Connection is closed" cleanup error in this harness — see
+    // payment-methods.spec.ts for the failing-by-default pattern. Do not split
+    // these into separate tests without first fixing the harness teardown.
     describe("Returns store routes — publishable key middleware", () => {
       it("rejects /store/return-reasons and /store/returns without a publishable API key", async () => {
         const reasonsRes = await api
