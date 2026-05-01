@@ -26,6 +26,7 @@ export default async function returnReceivedCustomerHandler({
         "currency_code",
         "returns.id",
         "returns.status",
+        "returns.received_at",
         "returns.refund_amount",
       ],
       filters: { id: data.order_id },
@@ -44,6 +45,17 @@ export default async function returnReceivedCustomerHandler({
     if (!ret) {
       logger.warn(
         `[Return Received Customer] Return ${data.return_id} not found on order ${data.order_id}`
+      )
+      return
+    }
+
+    // Medusa's createCompleteReturnWorkflow emits order.return_received
+    // unconditionally at create time (before admin actually receives the
+    // items). The same event fires again for real on confirmReceiveReturn.
+    // Only send the customer email once the return is genuinely received.
+    if (ret.status !== "received" || !ret.received_at) {
+      logger.info(
+        `[Return Received Customer] Skipping — return ${data.return_id} status=${ret.status} received_at=${ret.received_at} (event fired before admin confirmed receipt)`
       )
       return
     }

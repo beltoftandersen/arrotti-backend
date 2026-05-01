@@ -46,6 +46,8 @@ export default async function returnReceivedInventoryNeutralizerHandler({
       entity: "return",
       fields: [
         "id",
+        "status",
+        "received_at",
         "location_id",
         "metadata",
         "items.item_id",
@@ -58,6 +60,17 @@ export default async function returnReceivedInventoryNeutralizerHandler({
     if (!ret) {
       logger.warn(
         `[Return Inventory Neutralizer] Return ${data.return_id} not found`
+      )
+      return
+    }
+
+    // Medusa's createCompleteReturnWorkflow emits order.return_received
+    // unconditionally at create time. Only neutralize after admin
+    // genuinely confirms receipt — the inventory increment we want to
+    // offset only happens at that point.
+    if (ret.status !== "received" || !ret.received_at) {
+      logger.info(
+        `[Return Inventory Neutralizer] Skipping — return ${data.return_id} status=${ret.status} received_at=${ret.received_at} (event fired before admin confirmed receipt)`
       )
       return
     }
