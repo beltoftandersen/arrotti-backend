@@ -210,7 +210,10 @@ module.exports = defineConfig({
       options: {
         providers: [
           {
-            resolve: "@medusajs/medusa/file-s3",
+            // Custom file-s3 wrapper: presigns DOWNLOAD urls against the public
+            // host (S3_FILE_URL origin) so export download links are reachable
+            // from a browser, while uploads still use the internal S3_ENDPOINT.
+            resolve: "./src/modules/file-s3-presign",
             id: "s3",
             options: {
               file_url: process.env.S3_FILE_URL,

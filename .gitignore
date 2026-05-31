@@ -35,3 +35,10 @@ data.ms/
 # Misc
 cookies.txt.env.backup-*
 cookies.txt
+
+# Local AI image staging (lives at repo parent, defensive guard)
+ai-images/
+**/ai-images/
+
+# Local scratch / debug helpers (do not commit)
+presign-test.mjs

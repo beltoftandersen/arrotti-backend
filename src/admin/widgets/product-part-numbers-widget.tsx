@@ -41,7 +41,7 @@ const ProductPartNumbersWidget = () => {
     const data = await response.json()
     const metadata = data.product?.metadata ?? {}
     setPartslinkNo(metadata.partslink_no ?? "")
-    setOemNumber(metadata.oem_number ?? "")
+    setOemNumber(metadata.oem ?? "")
   }
 
   useEffect(() => {
@@ -96,7 +96,7 @@ const ProductPartNumbersWidget = () => {
         body: JSON.stringify({
           metadata: {
             partslink_no: editPartslinkNo.trim() || null,
-            oem_number: editOemNumber.trim() || null,
+            oem: editOemNumber.trim() || null,
           },
         }),
       })

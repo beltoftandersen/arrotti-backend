@@ -97,6 +97,12 @@ export async function upsertInventoryItemByName(
         SyncToken: existing.SyncToken,
         sparse: true,
         Name: name,
+        // Reassign the income account on existing items too. Pre-existing QBO
+        // items (created outside this integration) kept their original income
+        // account because the sparse update never set it, so their sales posted
+        // to the wrong account. COGS/asset are intentionally left untouched —
+        // QBO rejects changing the asset account on items with inventory history.
+        IncomeAccountRef: input.accounts.income,
       }
       if (sku !== undefined) updatePayload.Sku = sku
       if (description !== undefined) updatePayload.Description = description
