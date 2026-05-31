@@ -60,8 +60,20 @@ interface VariantRow {
   oem: string | null
   variant_title: string | null
   product_title: string
+  thumbnail: string | null
   price_amount: string // numeric → string from pg
   qty: string // bigint → string from pg
+}
+
+// Only emit URLs from the curated AI-image batch (the "A-" prefix on our
+// public CDN). Everything else — older KSI jpgs, ad-hoc admin uploads — is
+// left empty per the v1 spec's "trust every URL is HTTPS-reachable" rule.
+const AI_IMAGE_MARKER = "/product-images/A-"
+function pickImageUrl(thumbnail: string | null | undefined): string {
+  const t = (thumbnail || "").trim()
+  if (!t.startsWith("https://")) return ""
+  if (!t.includes(AI_IMAGE_MARKER)) return ""
+  return sanitize(t, LIMITS.imageURL)
 }
 
 function parseArgs(args: string[]): { dryRun: boolean; sample: number | null } {
@@ -147,6 +159,7 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
     "  p.metadata->>'oem'          AS oem, " +
     "  pv.title                    AS variant_title, " +
     "  p.title                     AS product_title, " +
+    "  p.thumbnail                 AS thumbnail, " +
     "  pr.amount                   AS price_amount, " +
     "  COALESCE(SUM(il.stocked_quantity), 0)::bigint AS qty " +
     "FROM product_variant pv " +
@@ -174,7 +187,7 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
     "    SELECT 1 FROM product_sales_channel psc " +
     "    WHERE psc.product_id = p.id AND psc.deleted_at IS NULL " +
     "  ) " +
-    "GROUP BY pv.id, pv.sku, pv.title, p.title, pr.amount, p.metadata->>'oem' " +
+    "GROUP BY pv.id, pv.sku, pv.title, p.title, p.thumbnail, pr.amount, p.metadata->>'oem' " +
     sampleClause
 
   logger.info("  Querying variants...")
@@ -216,6 +229,7 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
 
     let inStock = 0
     let outOfStock = 0
+    let withImage = 0
 
     let skippedNoOem = 0
     let skippedListOverflow = 0
@@ -247,6 +261,9 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
       if (qty > 0) inStock++
       else outOfStock++
 
+      const imageURL = pickImageUrl(r.thumbnail)
+      if (imageURL) withImage++
+
       // 26 columns — ALL must be emitted, in order, even when empty.
       const fields = [
         oem,                  // 1  Oem (manufacturer OEM from product.metadata.oem)
@@ -270,7 +287,7 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
         "",                   // 19 WarrantyType
         "",                   // 20 WarrantyLength
         "",                   // 21 WarrantyInformation
-        "",                   // 22 imageURL (always empty in v1)
+        imageURL,             // 22 imageURL (curated AI-image batch only — "A-" prefix on S3)
         "",                   // 23 vehicleMake
         "",                   // 24 vehicleModel
         "",                   // 25 vehicleYear
@@ -299,6 +316,7 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
       fs.renameSync(tmpPath, outPath)
       logger.info(`  Dry-run output: ${outPath}`)
       logger.info(`  Rows: ${rows.length} (in-stock: ${inStock}, out-of-stock: ${outOfStock})`)
+      logger.info(`  With imageURL: ${withImage}`)
       logger.info(`  Bytes: ${bytes}`)
       logger.info(`  No FTP upload, no snapshot recorded.`)
     } else {
@@ -306,6 +324,7 @@ export default async function exportOnpartInventory({ container, args }: ExecArg
       appendSnapshot(rows.length, bytes)
       logger.info(`  Wrote: ${outPath}`)
       logger.info(`  Rows: ${rows.length} (in-stock: ${inStock}, out-of-stock: ${outOfStock})`)
+      logger.info(`  With imageURL: ${withImage}`)
       logger.info(`  Bytes: ${bytes}`)
       logger.info(`  Ready for FTP upload by wrapper.`)
     }

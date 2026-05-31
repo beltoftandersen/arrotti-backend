@@ -29,7 +29,7 @@ Push a daily inventory CSV to OnPart's FTP (`ftp://onpartpro.com`) so OnPart's q
 | 4c | `YardLocation` | Read from `ONPART_YARD_LOCATION` env var. OnPart has assigned Arrotti's Yard ID as `AGL1`. |
 | Wrinkle 1 | `Oem` source | `product.metadata->>'oem'` (the manufacturer OEM, e.g. `04715SZ3306ZZ`). The PartsLink number `variant.sku` goes into `Interchange`, not `Oem` — the two columns are intentionally different per OnPart's spec ("Interchange = HIC or PartsLink interchange Number"). All 33,296 current candidate variants have a populated OEM, but skip defensively if the field is null/empty so we never emit a row that would be rejected upstream. |
 | Wrinkle 2 | `vehicleMake/Model/Year/Odo` | Leave blank. Most parts fit dozens of vehicles; OnPart's spec offers no multi-fitment encoding. |
-| Image source | `imageURL` | **Always empty in v1.** Column is optional per OnPart's spec; revisit once Arrotti's image hosting is finalized and we trust every URL is HTTPS-reachable from outside the VPC. |
+| Image source | `imageURL` | **v2 (2026-05-31):** emit `product.thumbnail` if and only if it is `https://` **and** contains `/product-images/A-` — i.e. the curated AI-image batch uploaded under the `A-` S3-key prefix. Everything else (older KSI jpgs, ad-hoc admin uploads) is left empty. The `A-` URLs are served by Arrotti's public CDN (`api-s3.arrottigroup.com`), so OnPart can reach them from outside the VPC. |
 
 ## Non-Goals (explicitly)
 
@@ -94,7 +94,7 @@ Header row written byte-exact from `/var/www/arrotti/OnPart/BLANK_FTPTemplate.cs
 | 19 | WarrantyType | `""`. |
 | 20 | WarrantyLength | `""`. |
 | 21 | WarrantyInformation | `""`. |
-| 22 | imageURL | `""` (always empty in v1). |
+| 22 | imageURL | `product.thumbnail` if it starts with `https://` **and** contains `/product-images/A-`; otherwise `""`. Truncate to 4000 chars. Sanitized (commas/newlines stripped). |
 | 23 | vehicleMake | `""`. |
 | 24 | vehicleModel | `""`. |
 | 25 | vehicleYear | `""`. |
